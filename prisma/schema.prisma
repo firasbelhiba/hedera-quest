@@ -1,0 +1,212 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  username              String   @unique
+  passwordHash          String
+  firstName             String
+  lastName              String
+  bio                   String?
+  avatar                String?
+  emailVerified         Boolean  @default(false)
+  emailVerificationToken String?
+  isActive              Boolean  @default(true)
+  totalPoints           Int      @default(0)
+  optionalHederaAccountId String?
+  createdAt             DateTime @default(now())
+  lastActive            DateTime @default(now())
+  
+  // Social handles
+  twitterHandle         String?
+  linkedinHandle        String?
+  githubHandle          String?
+  
+  // Relations
+  questSubmissions      QuestSubmission[]
+  badges                UserBadge[]
+  pointTransactions     PointTransaction[]
+  
+  @@map("users")
+}
+
+model Quest {
+  id                    String   @id @default(cuid())
+  title                 String
+  description           String
+  instructions          String
+  category              QuestCategory
+  pointValue            Int
+  difficulty            Int      @default(1) // 1-5 scale
+  requirements          Json?    // Array of requirements
+  submissionType        SubmissionType
+  validationCriteria    Json?    // Validation rules
+  badgeName             String
+  badgeDescription      String
+  badgeImageUrl         String?
+  badgeImageFile        String?
+  badgeRarity           BadgeRarity @default(COMMON)
+  isActive              Boolean  @default(true)
+  startDate             DateTime?
+  endDate               DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  submissions           QuestSubmission[]
+  badges                UserBadge[]
+  
+  @@map("quests")
+}
+
+model QuestSubmission {
+  id                    String   @id @default(cuid())
+  questId               String
+  userId                String
+  submissionText        String?
+  submissionUrl         String?
+  submissionFiles       Json?    // Array of file paths
+  status                SubmissionStatus @default(PENDING)
+  submittedAt           DateTime @default(now())
+  reviewedAt            DateTime?
+  reviewedBy            String?  // Admin user ID
+  reviewComments        String?
+  pointsAwarded         Int      @default(0)
+  
+  // Relations
+  quest                 Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([questId, userId]) // One submission per user per quest
+  @@map("quest_submissions")
+}
+
+model UserBadge {
+  id                    String   @id @default(cuid())
+  userId                String
+  questId               String
+  badgeName             String
+  badgeDescription      String
+  badgeImageUrl         String?
+  badgeImageFile        String?
+  badgeRarity           BadgeRarity
+  earnedAt              DateTime @default(now())
+  isActive              Boolean  @default(true)
+  
+  // Relations
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest                 Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, questId]) // One badge per user per quest
+  @@map("user_badges")
+}
+
+model PointTransaction {
+  id                    String   @id @default(cuid())
+  userId                String
+  amount                Int      // Positive for earning, negative for spending
+  reason                String
+  questId               String?  // If points earned from quest
+  createdAt             DateTime @default(now())
+  
+  // Relations
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("point_transactions")
+}
+
+model Admin {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  username              String   @unique
+  passwordHash          String
+  firstName             String
+  lastName              String
+  role                  AdminRole @default(MODERATOR)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  lastActive            DateTime @default(now())
+  
+  @@map("admins")
+}
+
+model Event {
+  id                    String   @id @default(cuid())
+  title                 String
+  description           String
+  longDescription       String?
+  location              String
+  startTime             DateTime
+  endTime               DateTime
+  isActive              Boolean  @default(true)
+  category              EventCategory
+  maxAttendees          Int?
+  currentAttendees      Int      @default(0)
+  requirements          Json?    // Array of requirements
+  agenda                Json?    // Array of agenda items
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  createdBy             String?  // Admin ID who created the event
+  
+  @@map("events")
+}
+
+// Enums
+enum QuestCategory {
+  REGISTRATION
+  CERTIFICATION
+  IDENTITY_VERIFICATION
+  BUILDER
+  SOCIAL_MEDIA
+  EVENT_PARTICIPATION
+  COMMUNITY
+}
+
+enum SubmissionType {
+  TEXT
+  URL
+  FILE_UPLOAD
+  MULTIPLE_CHOICE
+  MANUAL_VALIDATION
+}
+
+enum SubmissionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BadgeRarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  MODERATOR
+  QUEST_MANAGER
+}
+
+enum EventCategory {
+  WORKSHOP
+  MENTORING
+  PRESENTATION
+  SOCIAL
+  DEADLINE
+}
